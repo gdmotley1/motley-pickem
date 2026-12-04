@@ -34,7 +34,7 @@
  * this book cannot back. The rest come from get_season, which the tab already has.
  */
 
-import { SLATE, finishedWeeks } from './seasonStats.js'
+import { SLATE, finishedWeeks, sizeOf } from './seasonStats.js'
 
 /* ------------------------------------------------------------------ the lists ---- */
 
@@ -180,15 +180,16 @@ export function rungs(key, rows) {
  * @param seasonRows  get_season output. Required.
  * @param pickRows    get_season_picks output, or null if that call failed.
  * @param roster      claimed seats: { id, name, color, team_id }
+ * @param sizes       slateSizes(list_weeks), or null to take every week as twenty
  */
-export function seasonRecords(seasonRows, pickRows, roster) {
+export function seasonRecords(seasonRows, pickRows, roster, sizes = null) {
   const seats = (roster || []).filter((p) => p && p.name)
   const weeks = shapeWeeks(seasonRows)
   if (!weeks.length || !seats.length) {
     return { numbers: [], fame: [], shame: [], weeks: 0, hasPicks: false }
   }
 
-  const done = finishedWeeks(seasonRows)
+  const done = finishedWeeks(seasonRows, sizes)
   const doneNos = [...done].sort((a, b) => a - b)
   const lastDone = doneNos.length ? doneNos[doneNos.length - 1] : 0
   const picks = shapePicks(pickRows)
@@ -390,7 +391,7 @@ export function seasonRecords(seasonRows, pickRows, roster) {
       }
     },
     perfect_week() {
-      const hits = weeks.filter((w) => done.has(w.week_no) && w.games >= SLATE && w.correct === w.games)
+      const hits = weeks.filter((w) => done.has(w.week_no) && w.games >= sizeOf(sizes, w.week_no) && w.correct === w.games)
       return {
         holders: counted(hits.map((w) => w.player_id)),
         detail: hits.length === 1 ? hits[0].label : plural(hits.length, 'week', 'weeks'),

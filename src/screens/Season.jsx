@@ -3,7 +3,7 @@ import * as api from '../lib/api.js'
 import { friendly } from '../lib/errors.js'
 import { Avatar, Empty, IconTrophy, Screen, Spinner } from '../components/ui.jsx'
 import Led from '../components/Led.jsx'
-import { seasonStats } from '../lib/seasonStats.js'
+import { seasonStats, slateSizes } from '../lib/seasonStats.js'
 import { seasonRecords } from '../lib/seasonRecords.js'
 import { badgeUrl } from '../lib/badges.js'
 import { ampList } from '../lib/format.js'
@@ -22,23 +22,28 @@ export default function Season() {
   const [rows, setRows] = useState(null)
   const [roster, setRoster] = useState(null)
   const [picks, setPicks] = useState(null)
+  const [sizes, setSizes] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
     let alive = true
     /* The picks fetch fails SOFT. The record book is additive: if get_season_picks
        errors, the standings, the form and every record built from get_season must still
-       render. It once took the whole tab down from inside the Promise.all. */
+       render. It once took the whole tab down from inside the Promise.all. list_weeks
+       fails soft too: it only supplies each week's game count, and without it every week
+       is taken as twenty, which is wrong only for the ten-game championship week. */
     Promise.all([
       api.getSeason(),
       api.listSeats(),
       api.getSeasonPicks().catch(() => null),
+      api.listWeeks().catch(() => null),
     ])
-      .then(([s, seats, pk]) => {
+      .then(([s, seats, pk, wk]) => {
         if (!alive) return
         setRows(s)
         setRoster(seats.filter((x) => x.claimed))
         setPicks(pk)
+        setSizes(slateSizes(wk))
       })
       .catch((e) => alive && setError(friendly(e)))
     return () => {
@@ -47,13 +52,13 @@ export default function Season() {
   }, [])
 
   const stats = useMemo(
-    () => (rows && roster ? seasonStats(rows, roster) : null),
-    [rows, roster],
+    () => (rows && roster ? seasonStats(rows, roster, sizes) : null),
+    [rows, roster, sizes],
   )
 
   const book = useMemo(
-    () => (rows && roster ? seasonRecords(rows, picks, roster) : null),
-    [rows, picks, roster],
+    () => (rows && roster ? seasonRecords(rows, picks, roster, sizes) : null),
+    [rows, picks, roster, sizes],
   )
 
   if (error) return <p className="err">{error}</p>

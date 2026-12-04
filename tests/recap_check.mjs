@@ -286,7 +286,7 @@ check('but it still ranks everyone', partial.players.length === 4)
    hold a tied week, a week nobody has played yet and a shared record, none of which
    one real week contains. */
 
-const { seasonStats, seasonTotals, weekHistory } = await import(
+const { seasonStats, seasonTotals, weekHistory, slateSizes } = await import(
   pathToFileURL(join(root, 'src', 'lib', 'seasonStats.js')).href
 )
 
@@ -404,6 +404,30 @@ check('a graded game in a later week finishes the one before it', nextWeekStarte
   String(nextWeekStarted.played))
 check('and then it has a winner',
   nextWeekStarted.weeks.find((w) => w.week_no === 2).winners.map((x) => x.name).join() === 'Nicole')
+
+/* Conference championship weekend has ten FBS games, all ten published (Week 14,
+   2026-12-04), and it is the pool's last week, so no later week ever finishes it. It
+   counts once its own ten are graded, by the size list_weeks reports. */
+const champ = [
+  ...oneGameIn.filter((r) => r.week_no === 1),
+  row(1, 14, 'Week 14', 48, 8, 10), row(2, 14, 'Week 14', 51, 9, 10),
+  row(3, 14, 'Week 14', 40, 7, 10), row(4, 14, 'Week 14', 33, 6, 10),
+]
+const sizes = slateSizes([
+  { week_no: 1, slate_size: 20 }, { week_no: 14, slate_size: 10 }, { week_no: 15, slate_size: 0 },
+])
+check('slateSizes keeps real sizes and drops empty weeks',
+  sizes.get(14) === 10 && sizes.get(1) === 20 && !sizes.has(15), JSON.stringify([...sizes]))
+const champDone = seasonStats(champ, fx.seats, sizes)
+check('a ten-game last week is in the books once its ten are graded', champDone.played === 2,
+  String(champDone.played))
+check('and it has a winner',
+  champDone.weeks.find((w) => w.week_no === 14).winners.map((x) => x.name).join() === 'James')
+const champHalf = seasonStats(
+  champ.map((r) => (r.week_no === 14 ? { ...r, games: 5 } : r)), fx.seats, sizes)
+check('but not with five of its ten graded', champHalf.played === 1, String(champHalf.played))
+check('without the sizes it would never finish, which is the bug',
+  seasonStats(champ, fx.seats).played === 1)
 
 /* ==========================================================================
    src/lib/weekNav.js

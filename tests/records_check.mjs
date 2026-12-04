@@ -284,6 +284,16 @@ assert.equal(num(early, 'weeks_won').open, 'Starts once Week 1 is final')
 assert.equal(num(early, 'low_week').open, 'Starts once Week 2 is final')
 assert.equal(num(early, 'season_record').open, null)
 
+/* Conference championship weekend is ten games (Week 14, 2026-12-04) and the last week
+   of the pool. Given its real size it finishes on its own ten, and ten for ten is a
+   perfect week. Without the size it never finishes at all. */
+const champ = ROSTER.map((p) => week(14, p.id, 40, p.name === 'Nicole' ? 10 : 7, 10))
+const champSizes = new Map([[14, 10]])
+const champBook = seasonRecords(champ, null, ROSTER, champSizes)
+assert.equal(champBook.weeks, 1)
+assert.equal(who(award(champBook.fame, 'perfect_week')), 'Nicole')
+assert.equal(seasonRecords(champ, null, ROSTER).weeks, 0)
+
 /* Empty in, empty out. */
 assert.deepEqual(seasonRecords([], null, ROSTER).numbers, [])
 assert.deepEqual(seasonRecords(null, null, null).fame, [])

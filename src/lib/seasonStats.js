@@ -12,8 +12,28 @@
 
 import { ceiling } from './weekRecap.js'
 
-/** Every week in this pool is twenty games. memory/decisions.md. */
+/** A regular week in this pool is twenty games. memory/decisions.md. */
 export const SLATE = 20
+
+/**
+ * How many games each week's slate holds, as week_no -> size, from list_weeks.
+ *
+ * Every week is twenty except conference championship weekend, which has only ten FBS
+ * games and was published with all ten (Week 14, 2026-12-04). It is also the last week of
+ * the pool, so no later week ever starts to finish it. Without the real size it would
+ * never count: no winner, no week records. Pass null and every week is taken as twenty.
+ */
+export function slateSizes(weekRows) {
+  const out = new Map()
+  for (const w of weekRows || []) {
+    const n = Number(w.slate_size)
+    if (n > 0) out.set(Number(w.week_no), n)
+  }
+  return out
+}
+
+/** The size of one week's slate: the real one when known, else twenty. */
+export const sizeOf = (sizes, weekNo) => (sizes && sizes.get(Number(weekNo))) || SLATE
 
 /** Everyone tied on the best value of `key`. Empty in, empty out. */
 function topBy(list, key) {
@@ -25,7 +45,8 @@ function topBy(list, key) {
 /**
  * The week numbers that are over.
  *
- * A week is finished when all twenty of its games are graded, or when a later week has
+ * A week is finished when all of its games are graded (twenty, or the size `sizes` gives
+ * for it; see slateSizes), or when a later week has
  * graded games, which covers a game that never gets a result.
  *
  * THE BUG THIS EXISTS FOR. Weeks used to count the moment one game was graded. On
@@ -35,7 +56,7 @@ function topBy(list, key) {
  * weeks won, the form chart and "N weeks in the books" all read finished weeks only.
  * Points keep counting live: the standings and season totals include every graded game.
  */
-export function finishedWeeks(rows) {
+export function finishedWeeks(rows, sizes = null) {
   const graded = new Map()
   for (const r of rows || []) {
     const n = Number(r.week_no)
@@ -43,7 +64,7 @@ export function finishedWeeks(rows) {
   }
   const nos = [...graded.keys()].sort((a, b) => a - b)
   return new Set(
-    nos.filter((n, i) => graded.get(n) >= SLATE || nos.slice(i + 1).some((m) => graded.get(m) > 0)),
+    nos.filter((n, i) => graded.get(n) >= sizeOf(sizes, n) || nos.slice(i + 1).some((m) => graded.get(m) > 0)),
   )
 }
 
@@ -53,8 +74,8 @@ export function finishedWeeks(rows) {
  * Every week with a row is listed, so the current one is there while it is played, but
  * only a FINISHED week has winners. Leading after one game of twenty is not winning.
  */
-export function weekHistory(rows) {
-  const done = finishedWeeks(rows)
+export function weekHistory(rows, sizes = null) {
+  const done = finishedWeeks(rows, sizes)
   const byWeek = new Map()
   for (const r of rows) {
     if (!byWeek.has(r.week_no)) {
@@ -91,7 +112,7 @@ export function weekHistory(rows) {
  * a ceiling depends on the shape of one week and cannot be recomputed from season
  * totals. See the note in migrations/010_get_season.sql.
  */
-export function seasonTotals(rows, roster) {
+export function seasonTotals(rows, roster, sizes = null) {
   const by = new Map()
   for (const p of roster || []) {
     by.set(p.id, {
@@ -111,7 +132,7 @@ export function seasonTotals(rows, roster) {
     })
   }
 
-  const done = finishedWeeks(rows)
+  const done = finishedWeeks(rows, sizes)
   for (const r of rows) {
     const s = by.get(r.player_id)
     if (!s) continue
@@ -223,9 +244,9 @@ export function seasonRecords(players, weeks) {
 }
 
 /** One call for the whole tab. */
-export function seasonStats(rows, roster) {
-  const weeks = weekHistory(rows || [])
-  const players = seasonTotals(rows || [], roster || [])
+export function seasonStats(rows, roster, sizes = null) {
+  const weeks = weekHistory(rows || [], sizes)
+  const players = seasonTotals(rows || [], roster || [], sizes)
   return {
     players,
     weeks,

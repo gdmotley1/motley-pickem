@@ -44,7 +44,7 @@ def test_the_record_arithmetic():
 
 def test_the_screen_draws_all_three_parts_of_the_book():
     body = read("src", "screens", "Season.jsx")
-    assert "seasonRecords(rows, picks, roster)" in body, "the Season tab is not building the book"
+    assert "seasonRecords(rows, picks, roster, sizes)" in body, "the Season tab is not building the book"
     for part in ("book.fame", "book.shame", "book.numbers"):
         assert part in body, "the Season tab no longer draws %s" % part
     # Order is the one Grant picked: fame, then shame, then everyone's numbers.
