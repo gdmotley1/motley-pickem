@@ -180,7 +180,10 @@ def resolve_week(a) -> dict:
         w = current_week(weeks)
     if not w:
         print("No matching week in the %d calendar." % a.season, file=sys.stderr)
-        raise SystemExit(1)
+        # A week asked for by number that does not exist is a mistake. --current or
+        # --next finding nothing is the off-season: the scheduled job runs all year,
+        # and failing it emailed Grant every 15 minutes from December to August.
+        raise SystemExit(1 if a.week else 0)
     return w
 
 
